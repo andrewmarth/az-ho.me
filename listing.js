@@ -1,0 +1,110 @@
+// az-ho.me listing template. Every listing page is a stub made by the portal's Create Listing Pages button:
+//   <html data-slug="123main5" data-brand="branded|unbranded" data-seller-page="4274">
+// data-seller-page is the Seller Net page (PAGE ID) the listing belongs to, for buyers' offers later. This file loads the
+// home's details live from the portal API (the seller page's Global Settings and Listing Settings) and its photos.
+// Branded pages show Andrew as the listing agent; unbranded pages never mention him.
+(() => {
+    const API = 'https://portal-api-673039696492.us-west1.run.app';
+    const AGENT = { name: 'Andrew Marth', phone: '4806521330', shown: '480.652.1330', license: 'SA711359000' };
+    const STATUS = { Prelisting: 'Coming Soon', Listed: 'For Sale', 'Under Contract': 'Under Contract' };
+    const INTERVALS = { Monthly: '/mo', Quarterly: '/quarter', 'Bi-Annually': ' twice a year', Annually: '/yr' };
+
+    const root = document.documentElement;
+    const slug = root.dataset.slug;
+    const branded = root.dataset.brand === 'branded';
+    const api = body => fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) }).then(r => r.json());
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+    const num = v => (v === '' || v == null || isNaN(Number(v)) ? null : Number(v));
+    const money = v => (num(v) === null ? '' : '$' + Math.round(num(v)).toLocaleString('en-US'));
+    const icon = d => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
+
+    if (branded) {
+        const font = document.createElement('link');
+        font.rel = 'stylesheet';
+        font.href = 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Familjen+Grotesk:wght@400..700&display=swap';
+        document.head.append(font);
+    }
+    const callButtons = '<a class="l-btn" href="tel:' + AGENT.phone + '">Call</a><a class="l-btn" href="sms:' + AGENT.phone + '">Text</a>';
+    document.body.innerHTML = (branded ? '<header class="l-header"><div class="l-header-inner"><div class="l-agent-name">' + AGENT.name
+            + '<span class="l-agent-sub">Listing Agent</span></div><div class="l-buttons">' + callButtons + '</div></div></header>' : '')
+        + '<main class="l-main" id="main"><p class="l-status-note" role="status">Loading the home…</p></main>'
+        + (branded ? '<footer class="l-footer"><p>' + AGENT.name + ', agent affiliated with Compass · AZ License ' + AGENT.license + ' · <a href="tel:' + AGENT.phone + '">' + AGENT.shown + '</a></p>'
+            + '<p>Andrew Marth is an agent affiliated with Compass, a licensed real estate broker and abides by Equal Housing Opportunity laws. '
+            + 'All material presented herein is intended for informational purposes only.</p></footer>' : '');
+    const main = document.getElementById('main');
+
+    api({ action: 'listing', slug }).then(json => {
+        if (!json.ok) throw new Error(json.error);
+        render(json.listing);
+    }).catch(err => {
+        console.error(err);
+        main.innerHTML = '<p class="l-status-note">' + (err.message === 'not_found' ? 'This home isn’t available.' : 'The home couldn’t be loaded. Refresh the page to try again.') + '</p>';
+    });
+
+    function render(l) {
+        const address = l.street + ', ' + [l.city, 'AZ ' + l.zip].filter(Boolean).join(', ');
+        document.title = address;
+        const stat = (value, label) => (value === '' || value == null ? '' : '<div><dt>' + label + '</dt><dd>' + esc(value) + '</dd></div>');
+        const fact = (label, value) => (value ? '<div><dt>' + label + '</dt><dd>' + esc(value) + '</dd></div>' : '');
+        const sqft = num(l.sqft) === null ? '' : num(l.sqft).toLocaleString('en-US');
+        main.innerHTML = '<section class="l-gallery" aria-label="Photos"><div class="l-photo" id="photo"></div><div class="l-thumbs" id="thumbs"></div></section>'
+            + '<section class="l-summary"><div>'
+            + (STATUS[l.status] ? '<span class="l-badge">' + STATUS[l.status] + '</span>' : '')
+            + '<p class="l-price">' + (money(l.price) || 'Price coming soon') + '</p>'
+            + '<h1 class="l-address">' + esc(address) + '</h1></div>'
+            + '<dl class="l-stats">' + stat(l.beds, 'beds') + stat(l.baths, 'baths') + stat(sqft, 'sq ft') + '</dl></section>'
+            + '<section class="l-card"><h2>Home Facts</h2><dl class="l-facts">'
+            + fact('Property Type', l.propertyType) + fact('Year Built', l.yearBuilt) + fact('Square Feet', sqft && sqft + ' sq ft')
+            + fact('Yearly Taxes', money(l.yearlyTaxes))
+            + l.hoa.map(h => fact(h.name + ' Dues', money(h.dues) + (INTERVALS[h.interval] || ' ' + h.interval))).join('')
+            + fact('Sewer', l.sewer) + '</dl></section>'
+            + (branded ? '<section class="l-card l-agent"><div><h2>Listed by ' + AGENT.name + '</h2><p>Questions or a showing? Call or text ' + AGENT.shown + '.</p></div>'
+                + '<div class="l-buttons">' + callButtons + '</div></section>' : '');
+        gallery(l.photos);
+    }
+
+    // The photos: one large, with arrows and thumbnails (each fetched from the API as a data URL, once)
+    function gallery(photos) {
+        const box = document.getElementById('photo');
+        const thumbs = document.getElementById('thumbs');
+        if (!photos.length) { box.innerHTML = '<div class="l-photo-empty">Photos coming soon</div>'; return; }
+        const cache = {};
+        const src = (id, width) => (cache[id + '|' + width] = cache[id + '|' + width] || api({ action: 'listingImage', slug, id, width })
+            .then(j => { if (!j.ok) throw new Error(j.error); return 'data:' + j.type + ';base64,' + j.data; }));
+        let index = 0;
+        box.innerHTML = '<img id="photo-img" alt="">' + (photos.length > 1
+            ? '<button type="button" class="l-nav l-prev" aria-label="Previous photo">' + icon('m15 18-6-6 6-6') + '</button>'
+            + '<button type="button" class="l-nav l-next" aria-label="Next photo">' + icon('m9 18 6-6-6-6') + '</button>' : '')
+            + '<span class="l-count" id="photo-count"></span>';
+        const img = document.getElementById('photo-img');
+        const show = i => {
+            index = (i + photos.length) % photos.length;
+            const p = photos[index];
+            img.alt = p.name;
+            document.getElementById('photo-count').textContent = (index + 1) + ' / ' + photos.length;
+            thumbs.querySelectorAll('.l-thumb').forEach((t, n) => t.setAttribute('aria-current', String(n === index)));
+            src(p.id, 1600).then(url => { if (photos[index] === p) img.src = url; }).catch(console.error);
+            if (photos.length > 1) src(photos[(index + 1) % photos.length].id, 1600).catch(() => {});
+        };
+        box.querySelector('.l-prev')?.addEventListener('click', () => show(index - 1));
+        box.querySelector('.l-next')?.addEventListener('click', () => show(index + 1));
+        let touchX = null;
+        box.addEventListener('touchstart', e => { touchX = e.touches[0].clientX; }, { passive: true });
+        box.addEventListener('touchend', e => {
+            const dx = e.changedTouches[0].clientX - touchX;
+            if (touchX !== null && Math.abs(dx) > 40) show(index + (dx < 0 ? 1 : -1));
+            touchX = null;
+        });
+        if (photos.length > 1) {
+            thumbs.innerHTML = photos.map((p, n) => '<button type="button" class="l-thumb" aria-label="' + esc(p.name) + '"><img alt=""></button>').join('');
+            thumbs.querySelectorAll('.l-thumb').forEach((t, n) => t.addEventListener('click', () => show(n)));
+        }
+        show(0);
+        // Thumbnails after the first photo, one at a time
+        (async () => {
+            for (const [n, t] of [...thumbs.querySelectorAll('.l-thumb img')].entries()) {
+                try { t.src = await src(photos[n].id, 300); } catch (err) { console.error(err); }
+            }
+        })();
+    }
+})();
