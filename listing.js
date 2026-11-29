@@ -52,7 +52,10 @@
         const sqft = num(l.sqft) === null ? '' : num(l.sqft).toLocaleString('en-US');
         // The brokerage (the law requires it on both pages, visible without scrolling): above the photos
         main.innerHTML = '<p class="l-broker">Listed by Compass</p>'
-            + '<section class="l-gallery" aria-label="Photos"><div class="l-photo" id="photo"></div><div class="l-thumbs" id="thumbs"></div></section>'
+            + '<section class="l-gallery" aria-label="Photos"><div class="l-photo" id="photo"></div>'
+            + '<div class="l-strip" id="strip"><button type="button" class="l-strip-nav" id="strip-prev" aria-label="Scroll thumbnails left">' + icon('m15 18-6-6 6-6') + '</button>'
+            + '<div class="l-thumbs" id="thumbs"></div>'
+            + '<button type="button" class="l-strip-nav" id="strip-next" aria-label="Scroll thumbnails right">' + icon('m9 18 6-6-6-6') + '</button></div></section>'
             + '<section class="l-summary"><div>'
             + (STATUS[l.status] ? '<span class="l-badge">' + STATUS[l.status] + '</span>' : '')
             + '<p class="l-price">' + (money(l.price) || 'Price coming soon') + '</p>'
@@ -91,6 +94,7 @@
             img.alt = p.name;
             document.getElementById('photo-count').textContent = (index + 1) + ' / ' + photos.length;
             thumbs.querySelectorAll('.l-thumb').forEach((t, n) => t.setAttribute('aria-current', String(n === index)));
+            keepInView(thumbs.children[index]);
             src(p.id, 1600).then(url => { if (photos[index] === p) img.src = url; }).catch(console.error);
             if (photos.length > 1) src(photos[(index + 1) % photos.length].id, 1600).catch(() => {});
         };
@@ -107,6 +111,28 @@
             thumbs.innerHTML = photos.map((p, n) => '<button type="button" class="l-thumb" aria-label="' + esc(p.name) + '"><img alt=""></button>').join('');
             thumbs.querySelectorAll('.l-thumb').forEach((t, n) => t.addEventListener('click', () => show(n)));
         }
+        // The thumbnail strip: arrows instead of a scroll bar, shown only when the thumbnails don't all fit, each click moving
+        // one thumbnail (and each dimmed at its end). Swiping still scrolls it.
+        const motion = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
+        const stripPrev = document.getElementById('strip-prev');
+        const stripNext = document.getElementById('strip-next');
+        const step = () => (thumbs.children.length > 1 ? thumbs.children[1].offsetLeft - thumbs.children[0].offsetLeft : thumbs.clientWidth);
+        function arrows() {
+            const max = thumbs.scrollWidth - thumbs.clientWidth;
+            document.getElementById('strip').classList.toggle('is-scrollable', max > 1);
+            stripPrev.disabled = thumbs.scrollLeft <= 1;
+            stripNext.disabled = thumbs.scrollLeft >= max - 1;
+        }
+        // The current photo's thumbnail stays in view (without scrolling the page)
+        function keepInView(t) {
+            if (t && (t.offsetLeft < thumbs.scrollLeft || t.offsetLeft + t.offsetWidth > thumbs.scrollLeft + thumbs.clientWidth)) {
+                thumbs.scrollTo({ left: t.offsetLeft - (thumbs.clientWidth - t.offsetWidth) / 2, behavior: motion() });
+            }
+        }
+        stripPrev.addEventListener('click', () => thumbs.scrollBy({ left: -step(), behavior: motion() }));
+        stripNext.addEventListener('click', () => thumbs.scrollBy({ left: step(), behavior: motion() }));
+        thumbs.addEventListener('scroll', arrows, { passive: true });
+        new ResizeObserver(arrows).observe(thumbs);
         show(0);
         // Thumbnails after the first photo, one at a time
         (async () => {

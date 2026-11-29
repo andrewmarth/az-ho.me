@@ -89,8 +89,19 @@ a { color: var(--accent); }
 .l-prev { left: 12px; }
 .l-next { right: 12px; }
 .l-count { position: absolute; right: 12px; bottom: 12px; padding: 3px 10px; border-radius: 999px; background: rgba(0, 0, 0, .6); color: #fff; font-size: .85rem; }
-.l-thumbs { display: flex; gap: 8px; margin-top: 8px; overflow-x: auto; padding-bottom: 4px; }
-.l-thumb { flex: 0 0 auto; width: 96px; aspect-ratio: 3 / 2; padding: 0; border: 2px solid transparent; border-radius: 8px;
+/* The thumbnail strip: no scroll bar; arrows (one thumbnail per click) when they don't all fit */
+.l-strip { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.l-thumbs { position: relative; flex: 1; min-width: 0; display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.l-thumbs::-webkit-scrollbar { display: none; }
+.l-strip-nav { display: none; flex: none; width: 36px; height: 36px; padding: 0; border: 2px solid var(--line); border-radius: 50%; background: var(--surface);
+    color: var(--text); cursor: pointer; place-items: center; transition: opacity .2s ease, border-color .2s ease; }
+.l-strip.is-scrollable .l-strip-nav { display: grid; }
+.l-strip-nav svg { width: 18px; height: 18px; }
+.l-strip-nav:disabled { opacity: .35; cursor: default; }
+.l-strip-nav:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) { .l-strip-nav:not(:disabled):hover { border-color: var(--accent); } }
+[data-brand="branded"] .l-strip-nav { border-color: var(--navy); }
+.l-thumb { scroll-snap-align: start; flex: 0 0 auto; width: 96px; aspect-ratio: 3 / 2; padding: 0; border: 2px solid transparent; border-radius: 8px;
     overflow: hidden; background: var(--surface); cursor: pointer; }
 .l-thumb img { width: 100%; height: 100%; object-fit: cover; }
 .l-thumb[aria-current="true"] { border-color: var(--accent); }
@@ -145,7 +156,7 @@ a { color: var(--accent); }
     [data-brand="branded"] .l-photo { border: 0; border-bottom: 2px solid var(--navy); box-shadow: none; }
     .l-broker { margin: 10px 16px; }
     .l-photo { border-radius: 0; }
-    .l-thumbs, .l-summary, .l-card { margin-left: 16px; margin-right: 16px; }
+    .l-strip, .l-summary, .l-card { margin-left: 16px; margin-right: 16px; }
     [data-brand="branded"] .l-card { width: auto; margin-right: 22px; padding: 20px; }
     .l-price { font-size: 1.8rem; }
     /* The bar on a phone: "Listed By" over a smaller logo, so Call and Text still fit */
@@ -156,4 +167,4 @@ a { color: var(--accent); }
     .l-header .l-btn { min-height: 40px; padding: 0 14px; }
     .l-footer { padding-left: 16px; padding-right: 16px; }
 }
-@media (prefers-reduced-motion: reduce) { .l-btn { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .l-btn, .l-strip-nav { transition: none; } }
