@@ -24,12 +24,15 @@
         font.href = 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Familjen+Grotesk:wght@400..700&display=swap';
         document.head.append(font);
     }
-    const callButtons = '<a class="l-btn" href="tel:' + AGENT.phone + '">Call</a><a class="l-btn" href="sms:' + AGENT.phone + '">Text</a>';
-    document.body.innerHTML = (branded ? '<header class="l-header"><div class="l-header-inner"><div class="l-agent-name">' + AGENT.name
-            + '<span class="l-agent-sub">Listing Agent</span></div><div class="l-buttons">' + callButtons + '</div></div></header>' : '')
+    const callButtons = '<a class="l-btn" href="tel:' + AGENT.phone + '">Call</a><a class="l-btn is-ghost" href="sms:' + AGENT.phone + '">Text</a>';
+    // Branded: andrewmarth.com's top bar ("Listed By" and the logo, which links to the site) and its olive footer
+    document.body.innerHTML = (branded ? '<header class="l-header"><div class="l-header-inner">'
+            + '<a class="l-brand" href="https://andrewmarth.com"><span class="l-listed-by">Listed By</span>'
+            + '<img src="https://andrewmarth.com/images/andrew_marth_logo.webp" alt="Andrew Marth Real Estate Agent" width="170" height="40"></a>'
+            + '<div class="l-buttons">' + callButtons + '</div></div></header>' : '')
         + '<main class="l-main" id="main"><p class="l-status-note" role="status">Loading the home…</p></main>'
-        + (branded ? '<footer class="l-footer"><p>' + AGENT.name + ', agent affiliated with Compass · AZ License ' + AGENT.license + ' · <a href="tel:' + AGENT.phone + '">' + AGENT.shown + '</a></p>'
-            + '<p>Andrew Marth is an agent affiliated with Compass, a licensed real estate broker and abides by Equal Housing Opportunity laws. '
+        + (branded ? '<footer class="l-footer"><p><strong>Cell:</strong> <a href="tel:' + AGENT.phone + '">' + AGENT.shown + '</a> &nbsp;|&nbsp; <strong>AZ License:</strong> ' + AGENT.license + '</p>'
+            + '<p class="l-disclosure">Andrew Marth is an agent affiliated with Compass, a licensed real estate broker and abides by Equal Housing Opportunity laws. '
             + 'All material presented herein is intended for informational purposes only.</p></footer>' : '');
     const main = document.getElementById('main');
 
@@ -47,12 +50,17 @@
         const stat = (value, label) => (value === '' || value == null ? '' : '<div><dt>' + label + '</dt><dd>' + esc(value) + '</dd></div>');
         const fact = (label, value) => (value ? '<div><dt>' + label + '</dt><dd>' + esc(value) + '</dd></div>' : '');
         const sqft = num(l.sqft) === null ? '' : num(l.sqft).toLocaleString('en-US');
-        main.innerHTML = '<section class="l-gallery" aria-label="Photos"><div class="l-photo" id="photo"></div><div class="l-thumbs" id="thumbs"></div></section>'
+        // The brokerage (the law requires it on both pages, visible without scrolling): above the photos
+        main.innerHTML = '<p class="l-broker">Listed by Compass</p>'
+            + '<section class="l-gallery" aria-label="Photos"><div class="l-photo" id="photo"></div><div class="l-thumbs" id="thumbs"></div></section>'
             + '<section class="l-summary"><div>'
             + (STATUS[l.status] ? '<span class="l-badge">' + STATUS[l.status] + '</span>' : '')
             + '<p class="l-price">' + (money(l.price) || 'Price coming soon') + '</p>'
             + '<h1 class="l-address">' + esc(address) + '</h1></div>'
             + '<dl class="l-stats">' + stat(l.beds, 'beds') + stat(l.baths, 'baths') + stat(sqft, 'sq ft') + '</dl></section>'
+            // The Listing Description: a blank line starts a new paragraph
+            + (l.description ? '<section class="l-card l-about"><h2>About This Home</h2>'
+                + l.description.split(/\n{2,}/).map(p => '<p>' + esc(p).replace(/\n/g, '<br>') + '</p>').join('') + '</section>' : '')
             + '<section class="l-card"><h2>Home Facts</h2><dl class="l-facts">'
             + fact('Property Type', l.propertyType) + fact('Year Built', l.yearBuilt) + fact('Square Feet', sqft && sqft + ' sq ft')
             + fact('Yearly Taxes', money(l.yearlyTaxes))
