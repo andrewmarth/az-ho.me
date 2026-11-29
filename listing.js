@@ -25,11 +25,8 @@
         document.head.append(font);
     }
     const callButtons = '<a class="l-btn" href="tel:' + AGENT.phone + '">Call</a><a class="l-btn is-ghost" href="sms:' + AGENT.phone + '">Text</a>';
-    // Branded: andrewmarth.com's top bar ("Listed By" and the logo, which links to the site) and its olive footer
-    document.body.innerHTML = (branded ? '<header class="l-header"><div class="l-header-inner">'
-            + '<a class="l-brand" href="https://andrewmarth.com"><span class="l-listed-by">Listed By</span>'
-            + '<img src="https://andrewmarth.com/images/andrew_marth_logo.webp" alt="Andrew Marth Real Estate Agent" width="170" height="40"></a>'
-            + '<div class="l-buttons">' + callButtons + '</div></div></header>' : '')
+    // The top bar shows the home's address once it's loaded (render). Branded: andrewmarth.com's olive footer.
+    document.body.innerHTML = '<header class="l-header" id="header" hidden></header>'
         + '<main class="l-main" id="main"><p class="l-status-note" role="status">Loading the home…</p></main>'
         + (branded ? '<footer class="l-footer"><p><strong>Cell:</strong> <a href="tel:' + AGENT.phone + '">' + AGENT.shown + '</a> &nbsp;|&nbsp; <strong>AZ License:</strong> ' + AGENT.license + '</p>'
             + '<p class="l-disclosure">Andrew Marth is an agent affiliated with Compass, a licensed real estate broker and abides by Equal Housing Opportunity laws. '
@@ -50,6 +47,11 @@
         const stat = (value, label) => (value === '' || value == null ? '' : '<div><dt>' + label + '</dt><dd>' + esc(value) + '</dd></div>');
         const fact = (label, value) => (value ? '<div><dt>' + label + '</dt><dd>' + esc(value) + '</dd></div>' : '');
         const sqft = num(l.sqft) === null ? '' : num(l.sqft).toLocaleString('en-US');
+        // The top bar: the street address, with the city, state and zip smaller on their own line
+        const header = document.getElementById('header');
+        header.innerHTML = '<div class="l-header-inner"><h1 class="l-head-address"><span class="l-street">' + esc(l.street) + '</span>'
+            + '<span class="l-place">' + esc([l.city, 'AZ ' + l.zip].filter(Boolean).join(', ')) + '</span></h1></div>';
+        header.hidden = false;
         // The brokerage (the law requires it on both pages, visible without scrolling): above the photos
         main.innerHTML = '<p class="l-broker">Listed by Compass</p>'
             + '<section class="l-gallery" aria-label="Photos"><div class="l-photo" id="photo"></div>'
@@ -58,8 +60,7 @@
             + '<button type="button" class="l-strip-nav" id="strip-next" aria-label="Scroll thumbnails right">' + icon('m9 18 6-6-6-6') + '</button></div></section>'
             + '<section class="l-summary"><div>'
             + (STATUS[l.status] ? '<span class="l-badge">' + STATUS[l.status] + '</span>' : '')
-            + '<p class="l-price">' + (money(l.price) || 'Price coming soon') + '</p>'
-            + '<h1 class="l-address">' + esc(address) + '</h1></div>'
+            + '<p class="l-price">' + (money(l.price) || 'Price coming soon') + '</p></div>'
             + '<dl class="l-stats">' + stat(l.beds, 'beds') + stat(l.baths, 'baths') + stat(sqft, 'sq ft') + '</dl></section>'
             // The Listing Description: a blank line starts a new paragraph
             + (l.description ? '<section class="l-card l-about"><h2>About This Home</h2>'
@@ -69,8 +70,14 @@
             + fact('Yearly Taxes', money(l.yearlyTaxes))
             + l.hoa.map(h => fact(h.name + ' Dues', money(h.dues) + (INTERVALS[h.interval] || ' ' + h.interval))).join('')
             + fact('Sewer', l.sewer) + '</dl></section>'
-            + (branded ? '<section class="l-card l-agent"><div><h2>Listed by ' + AGENT.name + '</h2><p>Questions or a showing? Call or text ' + AGENT.shown + '.</p></div>'
-                + '<div class="l-buttons">' + callButtons + '</div></section>' : '');
+            // Branded: the listing agent. Andrew's photo in andrewmarth.com's spinning olive "cookie", then "Listed By" and his
+            // logo (linking to the site), and Call / Text
+            + (branded ? '<section class="l-card l-agent"><h2 class="sr-only">Listing Agent</h2>'
+                + '<div class="l-agent-photo"><img class="l-cookie" src="https://andrewmarth.com/images/9_sided_cookie.svg" alt="">'
+                + '<img class="l-pfp" src="https://andrewmarth.com/images/az_pfp_graded.webp" alt="' + AGENT.name + '" width="800" height="800" loading="lazy"></div>'
+                + '<div class="l-agent-body"><a class="l-brand" href="https://andrewmarth.com"><span class="l-listed-by">Listed By</span>'
+                + '<img src="https://andrewmarth.com/images/andrew_marth_logo.webp" alt="Andrew Marth Real Estate Agent" width="640" height="150"></a>'
+                + '<p>Questions or a showing? Call or text ' + AGENT.shown + '.</p><div class="l-buttons">' + callButtons + '</div></div></section>' : '');
         gallery(l.photos);
     }
 
