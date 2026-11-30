@@ -1,21 +1,28 @@
-/* az-ho.me. Generic pages (the home page and unbranded listings) use a Zillow-style palette; branded listings
-   (data-brand="branded") follow andrewmarth.com: the cream tiled background, a frosted cream top bar with the logo,
-   white cards with a navy border and offset shadow, and the olive footer. */
+/* az-ho.me. Generic pages (the home page, the 404 and unbranded listings) use a Zillow-style palette: white, crisp
+   hairlines, Zillow blue and its for-sale red. Branded listings (data-brand="branded") follow andrewmarth.com: the cream
+   tiled background, the frosted cream bar, white cards with a navy border and offset shadow, rust labels and the olive
+   footer. Both share one layout: a 720px column (the portal's card width), the address pinned on top. */
 :root {
     --bg: #ffffff;
-    --surface: #f7f7f9;
+    --surface: #ffffff;
+    --surface-2: #f4f4f6;
     --text: #2a2a33;
     --muted: #54545a;
     --line: #d1d1d5;
     --accent: #006aff;
     --accent-dark: #0d4599;
     --on-accent: #ffffff;
+    --icon-bg: #e6f0ff;
+    --icon: #0d4599;
     /* The status pill: Zillow's own for-sale red (its map's .pill-color-forsale) */
     --pill: #a3000b;
     --on-pill: #ffffff;
     --font: "Open Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
     --display: var(--font);
-    --radius: 8px;
+    --radius: 12px;
+    --card-border: 1px solid var(--line);
+    --card-shadow: none;
+    --ease: cubic-bezier(.22, 1, .36, 1);
     /* The content column: the same width as the portal's cards (760px less 20px each side) */
     --column: 760px;
 }
@@ -26,37 +33,48 @@
     --olive: #4e513e;
     --tan: #99724b;
     --rust: #9a5d40;
+    --gold: #c09050;
     --navy: #0e2a3b;
     --bg: var(--cream);
     --surface: #ffffff;
+    --surface-2: rgba(79, 45, 44, .08);
     --text: var(--navy);
     --muted: #5b4a44;
     --line: #d4c8b8;
     --accent: var(--brown);
     --accent-dark: var(--navy);
     --on-accent: var(--cream);
+    --icon-bg: #f3ebe0;
+    --icon: var(--rust);
     /* The status pill: the theme's red */
     --pill: var(--rust);
     --font: "Familjen Grotesk", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
     --display: "Bricolage Grotesque", var(--font);
     --radius: 20px;
+    --card-border: 2px solid var(--navy);
+    --card-shadow: 6px 6px 0 var(--navy);
 }
 
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; background: var(--bg); }
-body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 var(--font); }
+/* (scroll-padding: a control reached with Tab never ends up under the pinned address bar) */
+html { -webkit-text-size-adjust: 100%; background: var(--bg); scroll-padding-top: 96px; }
+html.l-locked { overflow: hidden; }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font: 16px/1.55 var(--font); }
 img { display: block; max-width: 100%; }
 a { color: var(--accent); }
+button { font: inherit; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+[data-brand="branded"] :focus-visible { outline-color: var(--rust); }
 
 /* Branded: andrewmarth.com's tiling texture over the cream, fixed behind everything */
-[data-brand="branded"] body { position: relative; z-index: 1; display: flex; flex-direction: column; min-height: 100vh; background: transparent; }
+[data-brand="branded"] body { position: relative; z-index: 1; background: transparent; }
 [data-brand="branded"]::before {
     content: ''; position: fixed; inset: 0; z-index: 0; pointer-events: none;
     background-image: url('https://andrewmarth.com/images/tiling_background_alt.png'); background-size: 420px;
     mix-blend-mode: multiply; opacity: .07;
 }
 
-/* Home page */
+/* Home page and 404 */
 .home-message { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; text-align: center; }
 .home-message p { max-width: 30em; margin: 0; font-size: 1.15rem; color: var(--text); }
 
@@ -67,75 +85,120 @@ a { color: var(--accent); }
 .l-header { position: sticky; top: 0; z-index: 10; background: rgba(255, 255, 255, .92); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--line); }
 [data-brand="branded"] .l-header { background: rgba(233, 226, 216, .85); border-bottom-color: rgba(153, 114, 75, .3); }
-.l-header-inner { max-width: var(--column); margin: 0 auto; padding: 12px 20px; text-align: center; }
+.l-header-inner { max-width: var(--column); min-height: 72px; margin: 0 auto; padding: 12px 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .l-head-address { margin: 0; }
-.l-street { display: block; font: 800 1.35rem/1.2 var(--display); color: var(--text); overflow-wrap: anywhere; }
+.l-street { display: block; font: 800 1.35rem/1.2 var(--display); letter-spacing: -.01em; color: var(--text); text-wrap: balance; overflow-wrap: anywhere; }
 .l-place { display: block; margin-top: 2px; font: 500 .92rem/1.3 var(--font); color: var(--muted); }
+
+.l-main { width: 100%; max-width: var(--column); margin: 0 auto; padding: 0 20px 56px; flex: 1; }
+
+/* Loading: shapes where the page will be */
+.sk { display: block; border-radius: 8px; background: var(--surface-2); position: relative; overflow: hidden; }
+.sk::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .55), transparent); animation: l-shimmer 1.4s infinite; }
+@keyframes l-shimmer { to { transform: translateX(100%); } }
+.sk-street { width: 220px; max-width: 70%; height: 20px; }
+.sk-place { width: 140px; max-width: 50%; height: 13px; margin-top: 8px; }
+.sk-broker { width: 120px; height: 12px; margin: 18px 0 10px; }
+.sk-photo { aspect-ratio: 3 / 2; border-radius: var(--radius); }
+.sk-price { width: 46%; height: 36px; margin-top: 28px; }
+.sk-line { width: 70%; height: 14px; margin-top: 14px; }
+.l-status-note { display: grid; justify-items: center; gap: 14px; padding: 96px 0; text-align: center; color: var(--muted); }
+.l-status-note p { margin: 0; font-size: 1.05rem; }
+.l-status-icon { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--surface-2); color: var(--muted); }
+.l-status-icon svg { width: 30px; height: 30px; }
+
+/* The brokerage line, above the photos */
+.l-broker { margin: 16px 0 10px; font-size: .85rem; font-weight: 600; color: var(--muted); }
+
+/* Gallery: the large photo opens the full-screen viewer */
+.l-photo { position: relative; aspect-ratio: 3 / 2; background: var(--surface-2); border-radius: var(--radius); overflow: hidden; }
+.l-photo-open { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.l-photo-open img { width: 100%; height: 100%; object-fit: cover; transition: transform .6s var(--ease); }
+@media (hover: hover) { .l-photo-open:hover img { transform: scale(1.015); } }
+.l-photo-open:focus-visible { outline-offset: -4px; }
+.l-photo-empty { display: grid; place-items: center; align-content: center; gap: 10px; height: 100%; color: var(--muted); }
+.l-photo-empty svg { width: 36px; height: 36px; }
+.l-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
+    background: rgba(255, 255, 255, .94); color: var(--text); display: grid; place-items: center; cursor: pointer;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .22); transition: transform .2s ease, background-color .2s ease; }
+.l-nav svg { width: 22px; height: 22px; }
+@media (hover: hover) { .l-nav:hover { transform: translateY(-50%) scale(1.06); background: #fff; } }
+.l-prev { left: 12px; }
+.l-next { right: 12px; }
+.l-count, .l-expand { position: absolute; display: inline-flex; align-items: center; gap: 6px; color: #fff; background: rgba(0, 0, 0, .6);
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); pointer-events: none; }
+.l-count { right: 12px; bottom: 12px; padding: 4px 10px; border-radius: 999px; font-size: .82rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.l-count svg { width: 15px; height: 15px; }
+.l-expand { top: 12px; right: 12px; width: 34px; height: 34px; justify-content: center; border-radius: 50%; opacity: .9; }
+.l-expand svg { width: 16px; height: 16px; }
+
+/* The thumbnail strip: no scroll bar; arrows (one thumbnail per click) when they don't all fit */
+.l-strip { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
+.l-thumbs { position: relative; flex: 1; min-width: 0; display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.l-thumbs::-webkit-scrollbar { display: none; }
+.l-strip-nav { display: none; flex: none; width: 36px; height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--surface);
+    color: var(--text); cursor: pointer; place-items: center; transition: opacity .2s ease, border-color .2s ease; }
+.l-strip.is-scrollable .l-strip-nav { display: grid; }
+.l-strip-nav svg { width: 18px; height: 18px; }
+.l-strip-nav:disabled { opacity: .35; cursor: default; }
+@media (hover: hover) { .l-strip-nav:not(:disabled):hover { border-color: var(--accent); } }
+[data-brand="branded"] .l-strip-nav { border: 2px solid var(--navy); }
+.l-thumb { scroll-snap-align: start; flex: 0 0 auto; width: 96px; aspect-ratio: 3 / 2; padding: 0; border: 2px solid transparent; border-radius: 8px;
+    overflow: hidden; background: var(--surface-2); cursor: pointer; opacity: .72; transition: opacity .2s ease, border-color .2s ease; }
+.l-thumb img { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s ease; }
+.l-thumb img.is-loaded { opacity: 1; }
+.l-thumb[aria-current="true"] { border-color: var(--accent); opacity: 1; }
+@media (hover: hover) { .l-thumb:hover { opacity: 1; } }
+
+/* Summary: status and price (with $ / sq ft), Share, then beds / baths / sq ft */
+.l-summary { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 16px; margin: 28px 0 0; }
+.l-badge { display: inline-block; padding: 3px 11px; border-radius: 999px; background: var(--pill); color: var(--on-pill); font-size: .76rem; font-weight: 700;
+    letter-spacing: .06em; text-transform: uppercase; }
+.l-price { margin: 8px 0 0; font: 800 2.5rem/1.05 var(--display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.l-price.is-soon { font-size: 1.6rem; letter-spacing: -.01em; }
+.l-per-sqft { margin: 6px 0 0; font-size: .9rem; color: var(--muted); }
+.l-share { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px;
+    background: var(--surface); color: var(--text); font-weight: 600; cursor: pointer; transition: border-color .2s ease, background-color .2s ease; }
+.l-share svg { width: 18px; height: 18px; }
+@media (hover: hover) { .l-share:hover { border-color: var(--accent); } }
+[data-brand="branded"] .l-share { border: 2px solid var(--navy); }
+.l-stats { grid-column: 1 / -1; display: flex; margin: 0; padding-top: 16px; border-top: 1px solid var(--line); }
+[data-brand="branded"] .l-stats { border-top-color: rgba(14, 42, 59, .18); }
+.l-stats div { display: flex; flex-direction: column-reverse; padding: 0 22px; border-left: 1px solid var(--line); }
+.l-stats div:first-child { padding-left: 0; border-left: 0; }
+.l-stats dt { font-size: .8rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.l-stats dd { margin: 0; font: 800 1.5rem/1.2 var(--display); font-variant-numeric: tabular-nums; }
+
+/* Cards */
+.l-card { margin-top: 24px; padding: 24px; background: var(--surface); border: var(--card-border); border-radius: var(--radius); box-shadow: var(--card-shadow); }
+[data-brand="branded"] .l-card { width: calc(100% - 6px); margin-top: 30px; }
+.l-card h2 { margin: 0 0 16px; font: 700 1.3rem/1.2 var(--display); letter-spacing: -.01em; }
+.l-eyebrow { display: none; }
+[data-brand="branded"] .l-eyebrow { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; font: 700 .7rem/1.2 var(--font); letter-spacing: 3px;
+    text-transform: uppercase; color: var(--rust); }
+[data-brand="branded"] .l-eyebrow::before { content: ''; width: 22px; height: 2px; background: currentColor; }
+
+.l-about-text p { margin: 0 0 14px; max-width: 68ch; }
+.l-about-text p:last-child { margin-bottom: 0; }
+.l-about-text.is-clamped { max-height: 9.3em; overflow: hidden; -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
+.l-more { margin-top: 10px; padding: 8px 0; min-height: 44px; border: 0; background: none; color: var(--accent); font-weight: 700; cursor: pointer;
+    text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+[data-brand="branded"] .l-more { color: var(--rust); }
+
+.l-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 18px 24px; margin: 0; }
+.l-fact { display: flex; align-items: center; gap: 12px; }
+.l-fact-icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--icon-bg); color: var(--icon); }
+.l-fact-icon svg { width: 20px; height: 20px; }
+.l-facts dt { font-size: .82rem; color: var(--muted); }
+.l-facts dd { margin: 0; font-weight: 700; }
 
 /* "Listed By" and Andrew's logo (branded, in the agent card), linking to andrewmarth.com */
 .l-brand { display: inline-flex; align-items: center; gap: 14px; color: inherit; text-decoration: none; }
 .l-listed-by { padding-right: 14px; border-right: 1px solid rgba(153, 114, 75, .45); font: 700 .72rem/1.2 var(--font); letter-spacing: 3px; text-transform: uppercase;
     color: var(--rust); white-space: nowrap; }
 .l-brand img { width: auto; height: 40px; }
-.l-brand:focus-visible { outline: 3px solid var(--rust); outline-offset: 4px; border-radius: 6px; }
-
-.l-main { width: 100%; max-width: var(--column); margin: 0 auto; padding: 0 20px 48px; flex: 1; }
-.l-status-note { padding: 64px 0; text-align: center; color: var(--muted); }
-
-/* The brokerage line, above the photos */
-.l-broker { margin: 14px 0 0; font-size: .85rem; font-weight: 600; color: var(--muted); }
-
-/* Gallery */
-.l-gallery { margin: 16px 0 0; }
-.l-broker + .l-gallery { margin-top: 8px; }
-.l-photo { position: relative; aspect-ratio: 3 / 2; background: var(--surface); border-radius: var(--radius); overflow: hidden; }
-.l-photo img { width: 100%; height: 100%; object-fit: cover; }
-.l-photo-empty { display: grid; place-items: center; height: 100%; color: var(--muted); }
-.l-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border: 0; border-radius: 50%;
-    background: rgba(255, 255, 255, .92); color: var(--text); display: grid; place-items: center; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, .2); }
-.l-nav svg { width: 22px; height: 22px; }
-.l-prev { left: 12px; }
-.l-next { right: 12px; }
-.l-count { position: absolute; right: 12px; bottom: 12px; padding: 3px 10px; border-radius: 999px; background: rgba(0, 0, 0, .6); color: #fff; font-size: .85rem; }
-/* The thumbnail strip: no scroll bar; arrows (one thumbnail per click) when they don't all fit */
-.l-strip { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
-.l-thumbs { position: relative; flex: 1; min-width: 0; display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
-.l-thumbs::-webkit-scrollbar { display: none; }
-.l-strip-nav { display: none; flex: none; width: 36px; height: 36px; padding: 0; border: 2px solid var(--line); border-radius: 50%; background: var(--surface);
-    color: var(--text); cursor: pointer; place-items: center; transition: opacity .2s ease, border-color .2s ease; }
-.l-strip.is-scrollable .l-strip-nav { display: grid; }
-.l-strip-nav svg { width: 18px; height: 18px; }
-.l-strip-nav:disabled { opacity: .35; cursor: default; }
-.l-strip-nav:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-@media (hover: hover) { .l-strip-nav:not(:disabled):hover { border-color: var(--accent); } }
-[data-brand="branded"] .l-strip-nav { border-color: var(--navy); }
-.l-thumb { scroll-snap-align: start; flex: 0 0 auto; width: 96px; aspect-ratio: 3 / 2; padding: 0; border: 2px solid transparent; border-radius: 8px;
-    overflow: hidden; background: var(--surface); cursor: pointer; }
-.l-thumb img { width: 100%; height: 100%; object-fit: cover; }
-.l-thumb[aria-current="true"] { border-color: var(--accent); }
-
-/* Summary */
-.l-summary { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 24px; margin: 20px 0 8px; }
-.l-badge { display: inline-block; padding: 3px 11px; border-radius: 999px; background: var(--pill); color: var(--on-pill); font-size: .78rem; font-weight: 700;
-    letter-spacing: .05em; text-transform: uppercase; }
-.l-price { margin: 6px 0 0; font: 800 2.2rem/1.1 var(--display); }
-.l-stats { display: flex; gap: 20px; margin: 0; }
-.l-stats div { display: flex; flex-direction: column-reverse; }
-.l-stats dt { font-size: .85rem; color: var(--muted); }
-.l-stats dd { margin: 0; font: 700 1.35rem/1.2 var(--display); }
-
-/* Cards */
-.l-card { margin-top: 20px; padding: 20px; background: var(--surface); border-radius: var(--radius); }
-.l-card h2 { margin: 0 0 12px; font: 700 1.2rem/1.2 var(--display); }
-.l-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px 24px; margin: 0; }
-.l-facts dt { font-size: .85rem; color: var(--muted); }
-.l-facts dd { margin: 0; font-weight: 600; }
-.l-about p { margin: 0 0 12px; max-width: 70ch; }
-.l-about p:last-child { margin-bottom: 0; }
-/* Branded: andrewmarth.com's cards (white, navy border, offset navy shadow), photo included */
-[data-brand="branded"] :is(.l-card, .l-photo) { border: 2px solid var(--navy); box-shadow: 6px 6px 0 var(--navy); }
-[data-brand="branded"] .l-card { width: calc(100% - 6px); margin-top: 26px; padding: 24px; }
-[data-brand="branded"] .l-gallery { margin-right: 6px; }
+.l-brand:focus-visible { outline-offset: 4px; border-radius: 6px; }
 
 /* Agent (branded only): the photo in andrewmarth.com's olive 9-sided "cookie" (turning slowly, as on the site), then
    "Listed By" and the logo, the line and Call / Text */
@@ -148,38 +211,74 @@ a { color: var(--accent); }
 .l-agent-body { display: grid; justify-items: start; gap: 12px; }
 .l-agent p { margin: 0; }
 .l-buttons { display: flex; gap: 8px; }
-.l-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 20px; border: 2px solid var(--accent); border-radius: 999px;
-    background: var(--accent); color: var(--on-accent); font-weight: 700; text-decoration: none; transition: background-color .2s ease, color .2s ease; }
+.l-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 22px; border: 2px solid var(--accent); border-radius: 999px;
+    background: var(--accent); color: var(--on-accent); font-weight: 700; text-decoration: none; transition: background-color .2s ease, color .2s ease, border-color .2s ease; }
 .l-btn.is-ghost { background: transparent; color: var(--accent); }
-.l-btn:focus-visible { outline: 3px solid var(--rust, var(--accent)); outline-offset: 3px; }
-@media (hover: hover) {
-    .l-btn:hover { background: var(--accent-dark); border-color: var(--accent-dark); color: var(--on-accent); }
-}
+@media (hover: hover) { .l-btn:hover { background: var(--accent-dark); border-color: var(--accent-dark); color: var(--on-accent); } }
 [data-brand="branded"] .l-btn { --accent: var(--navy); --accent-dark: var(--rust); }
 
-/* Footer (branded only): andrewmarth.com's olive footer */
-.l-footer { padding: 40px 20px calc(env(safe-area-inset-bottom, 0px) + 40px); background: var(--olive); color: var(--cream); text-align: center; font-size: .85rem; }
+/* Footer. Unbranded: a quiet disclaimer. Branded: andrewmarth.com's olive footer. */
+.l-footer { padding: 28px 20px calc(env(safe-area-inset-bottom, 0px) + 32px); border-top: 1px solid var(--line); text-align: center; font-size: .85rem; color: var(--muted); }
 .l-footer p { max-width: var(--column); margin: 0 auto; }
-.l-footer a { color: var(--cream); }
-.l-footer .l-disclosure { margin-top: 12px; font-size: .72rem; line-height: 1.5; opacity: .75; }
+.l-footer .l-disclosure { font-size: .75rem; line-height: 1.5; }
+[data-brand="branded"] .l-footer { padding-top: 40px; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 40px); border-top: 0; background: var(--olive); color: var(--cream); }
+[data-brand="branded"] .l-footer a { color: var(--cream); }
+[data-brand="branded"] .l-footer .l-disclosure { margin-top: 12px; font-size: .72rem; opacity: .85; }
+
+/* The full-screen photo viewer */
+.l-viewer { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #0c0c0e; color: #fff; }
+.l-viewer[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; animation: l-fade .2s ease-out; }
+.l-viewer::backdrop { background: #0c0c0e; }
+@keyframes l-fade { from { opacity: 0; } }
+.l-viewer-top { display: flex; align-items: center; justify-content: space-between; padding: calc(env(safe-area-inset-top, 0px) + 10px) 16px 10px; }
+.l-viewer-count { font-weight: 600; font-variant-numeric: tabular-nums; opacity: .85; }
+.l-viewer-close { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .12);
+    color: #fff; cursor: pointer; transition: background-color .2s ease; }
+.l-viewer-close svg { width: 22px; height: 22px; }
+@media (hover: hover) { .l-viewer-close:hover { background: rgba(255, 255, 255, .22); } }
+.l-viewer-stage { position: relative; display: grid; place-items: center; min-height: 0; padding: 0 72px; }
+.l-viewer-stage img { width: 100%; height: 100%; object-fit: contain; }
+.l-viewer .l-nav { background: rgba(255, 255, 255, .14); color: #fff; box-shadow: none; }
+@media (hover: hover) { .l-viewer .l-nav:hover { background: rgba(255, 255, 255, .26); } }
+.l-viewer-caption { margin: 0; min-height: 1.5em; padding: 12px 16px calc(env(safe-area-inset-bottom, 0px) + 16px); text-align: center; color: rgba(255, 255, 255, .8); }
+.l-viewer :focus-visible { outline-color: #fff; }
 
 @media (max-width: 600px) {
-    .l-main { padding: 0 0 40px; }
-    .l-gallery, .l-broker + .l-gallery { margin-top: 0; }
-    [data-brand="branded"] .l-gallery { margin-right: 0; }
-    [data-brand="branded"] .l-photo { border: 0; border-bottom: 2px solid var(--navy); box-shadow: none; }
-    .l-broker { margin: 10px 16px; }
-    .l-photo { border-radius: 0; }
-    .l-strip, .l-summary, .l-card { margin-left: 16px; margin-right: 16px; }
-    [data-brand="branded"] .l-card { width: auto; margin-right: 22px; padding: 20px; }
-    .l-price { font-size: 1.8rem; }
-    .l-header-inner { padding: 10px 16px; }
+    .l-main { padding: 0 0 44px; }
+    .l-header-inner { min-height: 63px; padding: 10px 16px; }
     .l-street { font-size: 1.15rem; }
     .l-place { font-size: .85rem; }
+    .l-broker, .sk-broker { margin: 12px 16px 10px; }
+    .sk-photo { border-radius: 0; }
+    .sk-price, .sk-line { margin-left: 16px; }
+    .l-photo { border-radius: 0; }
+    [data-brand="branded"] .l-photo { border-bottom: 2px solid var(--navy); }
+    .l-strip, .l-summary, .l-card { margin-left: 16px; margin-right: 16px; }
+    [data-brand="branded"] .l-card { width: auto; margin-right: 22px; padding: 20px; }
+    .l-card { padding: 20px; }
+    .l-price { font-size: 2.1rem; }
+    .l-share { padding: 0 14px; }
+    .l-stats div { padding: 0 16px; }
+    .l-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; }
+    .l-fact { align-items: flex-start; gap: 10px; }
+    .l-fact-icon { width: 36px; height: 36px; border-radius: 10px; }
+    .l-fact-icon svg { width: 18px; height: 18px; }
     /* The agent card stacks, centered */
     .l-agent { grid-template-columns: 1fr; justify-items: center; gap: 16px; text-align: center; }
     .l-agent-body { justify-items: center; }
     .l-brand img { height: 34px; }
     .l-footer { padding-left: 16px; padding-right: 16px; }
+    .l-viewer-stage { padding: 0; }
+    .l-viewer .l-nav { top: auto; bottom: 12px; transform: none; }
 }
-@media (prefers-reduced-motion: reduce) { .l-btn, .l-strip-nav { transition: none; } .l-cookie { animation: none; } }
+/* Touch screens: the strip's arrows at full finger size */
+@media (pointer: coarse) { .l-strip-nav { width: 44px; height: 44px; } }
+/* Branded desktop: the photo carries the cards' navy border and offset shadow */
+@media (min-width: 601px) {
+    [data-brand="branded"] .l-gallery { margin-right: 6px; }
+    [data-brand="branded"] .l-photo { border: 2px solid var(--navy); box-shadow: 6px 6px 0 var(--navy); }
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 0s !important; }
+    .l-cookie, .sk::after, .l-viewer[open] { animation: none; }
+}
