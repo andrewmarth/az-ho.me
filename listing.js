@@ -35,6 +35,13 @@
     const icon = (name, width = 2) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + width
         + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + ICONS[name] + '"/></svg>';
 
+    // The tab icon: branded pages get the portal's (Andrew's mark), every other page a plain house. Pages made since it
+    // moved into the page's <head> already have it; older pages get it here.
+    if (!document.querySelector('link[rel="icon"]')) {
+        const kind = branded ? 'brand' : 'home';
+        document.head.insertAdjacentHTML('beforeend', '<link rel="icon" type="image/png" sizes="32x32" href="/icons/' + kind + '-32.png">'
+            + '<link rel="apple-touch-icon" href="/icons/' + kind + '-180.png">');
+    }
     // Branded fonts: pages made since they moved into the page's <head> already have them; older pages get them here
     if (branded && !document.querySelector('link[href*="fonts.googleapis.com/css2"]')) {
         const font = document.createElement('link');
@@ -94,10 +101,9 @@
             + (perSqft ? '<p class="l-per-sqft">' + perSqft + '</p>' : '') + '</div>'
             + '<button type="button" class="l-share" id="share">' + icon('share') + '<span id="share-label">Share</span></button>'
             + '<dl class="l-stats">' + stat(l.beds, 'Beds') + stat(l.baths, 'Baths') + stat(sqft, 'Sq Ft') + '</dl></section>'
-            // The Listing Description: a blank line starts a new paragraph; a long one opens with Read more
+            // The Listing Description, all of it: a blank line starts a new paragraph
             + (l.description ? '<section class="l-card l-about" aria-labelledby="about-title">' + heading('Overview', 'About This Home', 'about-title')
-                + '<div class="l-about-text" id="about-text">' + l.description.split(/\n{2,}/).map(p => '<p>' + esc(p).replace(/\n/g, '<br>') + '</p>').join('') + '</div>'
-                + '<button type="button" class="l-more" id="about-more" aria-expanded="false" aria-controls="about-text" hidden>Read more</button></section>' : '')
+                + '<div class="l-about-text">' + l.description.split(/\n{2,}/).map(p => '<p>' + esc(p).replace(/\n/g, '<br>') + '</p>').join('') + '</div></section>' : '')
             + '<section class="l-card" aria-labelledby="facts-title">' + heading('Details', 'Home Facts', 'facts-title') + '<dl class="l-facts">'
             + fact('home', 'Property Type', l.propertyType) + fact('calendar', 'Year Built', l.yearBuilt) + fact('area', 'Square Feet', sqft && sqft + ' sq ft')
             + fact('taxes', 'Yearly Taxes', money(l.yearlyTaxes))
@@ -112,24 +118,7 @@
                 + '<img src="https://andrewmarth.com/images/andrew_marth_logo.webp" alt="Andrew Marth Real Estate Agent" width="640" height="150"></a>'
                 + '<p>Questions or a showing? Call or text ' + AGENT.shown + '.</p><div class="l-buttons">' + callButtons + '</div></div></section>' : '');
         gallery(l.photos);
-        readMore();
         share(address);
-    }
-
-    // A long description shows its first lines with Read more (it opens in place)
-    function readMore() {
-        const text = document.getElementById('about-text');
-        const more = document.getElementById('about-more');
-        if (!text) return;
-        text.classList.add('is-clamped');
-        if (text.scrollHeight <= text.clientHeight + 4) { text.classList.remove('is-clamped'); return; }
-        more.hidden = false;
-        more.addEventListener('click', () => {
-            const open = more.getAttribute('aria-expanded') !== 'true';
-            more.setAttribute('aria-expanded', String(open));
-            more.textContent = open ? 'Show less' : 'Read more';
-            text.classList.toggle('is-clamped', !open);
-        });
     }
 
     // Share: the phone's share sheet where there is one, otherwise the link is copied
@@ -151,8 +140,27 @@
         });
     }
 
+    // A photo's address: the API serves it as a plain image (GET), so the browser loads several at once and keeps them.
+    // (A local test page can point data-images at a sample image instead.)
+    const photoUrl = (id, width) => (root.dataset.images || API) + '?listingImage&slug=' + encodeURIComponent(slug)
+        + '&id=' + encodeURIComponent(id) + '&w=' + width;
+    // Shows url in img once it has loaded (the photo before stays until then), with a short crossfade so it doesn't flash.
+    // still(): whether that photo is still the one wanted when it arrives.
+    function swapIn(img, url, still) {
+        if (img.src === url) return;
+        const next = new Image();
+        next.onload = () => {
+            if (!still()) return;
+            img.src = url;
+            if (!reduceMotion.matches && img.animate) img.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
+        };
+        next.onerror = () => { if (still()) img.src = url; };
+        next.src = url;
+    }
+    const preload = url => { new Image().src = url; };
+
     // The photos: one large (it opens a full-screen viewer), with arrows, swiping and the left / right arrow keys, and a
-    // strip of thumbnails. Each image comes from the API as a data URL, once.
+    // strip of thumbnails (loaded as they scroll into view).
     function gallery(photos) {
         const box = document.getElementById('photo');
         const thumbs = document.getElementById('thumbs');
@@ -160,10 +168,6 @@
             box.innerHTML = '<div class="l-photo-empty">' + icon('camera', 1.75) + '<span>Photos coming soon</span></div>';
             return;
         }
-        const cache = {};
-        const src = (id, width) => (cache[id + '|' + width] = cache[id + '|' + width] || api({ action: 'listingImage', slug, id, width })
-            .then(j => { if (!j.ok) throw new Error(j.error); return 'data:' + j.type + ';base64,' + j.data; })
-            .catch(err => { delete cache[id + '|' + width]; throw err; }));
         let index = 0;
         const label = (n, p) => 'Photo ' + (n + 1) + ' of ' + photos.length + (p.name ? ': ' + p.name : '');
         box.innerHTML = '<button type="button" class="l-photo-open" id="photo-open"><img id="photo-img" alt=""></button>'
@@ -181,17 +185,12 @@
             document.getElementById('photo-count').textContent = (index + 1) + ' / ' + photos.length;
             thumbs.querySelectorAll('.l-thumb').forEach((t, n) => t.setAttribute('aria-current', String(n === index)));
             keepInView(thumbs.children[index]);
-            src(p.id, 1600).then(url => {
-                if (photos[index] !== p || img.src === url) return;
-                img.src = url;
-                // A short crossfade, so changing photos doesn't flash
-                if (!reduceMotion.matches && img.animate) img.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
-            }).catch(console.error);
-            if (photos.length > 1) src(photos[(index + 1) % photos.length].id, 1600).catch(() => {});
+            swapIn(img, photoUrl(p.id, 1600), () => photos[index] === p);
+            if (photos.length > 1) preload(photoUrl(photos[(index + 1) % photos.length].id, 1600));
         }
         box.querySelector('.l-prev')?.addEventListener('click', () => show(index - 1));
         box.querySelector('.l-next')?.addEventListener('click', () => show(index + 1));
-        open.addEventListener('click', () => viewer(photos, index, src, label, show));
+        open.addEventListener('click', () => viewer(photos, index, label, show));
         box.closest('.l-gallery').addEventListener('keydown', e => {
             if (photos.length < 2 || e.altKey || e.ctrlKey || e.metaKey || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
             e.preventDefault();
@@ -199,8 +198,14 @@
         });
         swipe(box, dir => show(index + dir));
         if (photos.length > 1) {
-            thumbs.innerHTML = photos.map((p, n) => '<button type="button" class="l-thumb" aria-label="' + esc(label(n, p)) + '"><img alt=""></button>').join('');
+            // Each thumbnail loads as it nears the strip's visible part, and fades in once it has
+            thumbs.innerHTML = photos.map((p, n) => '<button type="button" class="l-thumb" aria-label="' + esc(label(n, p)) + '">'
+                + '<img alt="" loading="lazy" decoding="async" width="96" height="64" src="' + esc(photoUrl(p.id, 300)) + '"></button>').join('');
             thumbs.querySelectorAll('.l-thumb').forEach((t, n) => t.addEventListener('click', () => show(n)));
+            thumbs.querySelectorAll('.l-thumb img').forEach(t => {
+                if (t.complete && t.naturalWidth) t.classList.add('is-loaded');
+                else t.addEventListener('load', () => t.classList.add('is-loaded'), { once: true });
+            });
         }
         // The thumbnail strip: arrows instead of a scroll bar, shown only when the thumbnails don't all fit, each click moving
         // one thumbnail (and each dimmed at its end). Swiping still scrolls it.
@@ -224,15 +229,6 @@
         thumbs.addEventListener('scroll', arrows, { passive: true });
         new ResizeObserver(arrows).observe(thumbs);
         show(0);
-        // The thumbnails, four at a time, in order (each fades in as it arrives)
-        const pending = [...thumbs.querySelectorAll('.l-thumb img')].map((t, n) => [t, n]);
-        const worker = async () => {
-            while (pending.length) {
-                const [t, n] = pending.shift();
-                try { t.src = await src(photos[n].id, 300); t.classList.add('is-loaded'); } catch (err) { console.error(err); }
-            }
-        };
-        for (let w = 0; w < 4; w++) worker();
     }
 
     // A horizontal swipe on el (more than 40px) calls go(+1) for the next photo or go(-1) for the previous
@@ -248,7 +244,7 @@
 
     // The full-screen viewer (a modal <dialog>: it keeps focus inside, and Escape closes it): the photo as large as the
     // screen allows, its name and number, arrows, swiping and the arrow keys. Closing it leaves the gallery on the same photo.
-    function viewer(photos, start, src, label, showInGallery) {
+    function viewer(photos, start, label, showInGallery) {
         const dlg = document.createElement('dialog');
         dlg.className = 'l-viewer';
         dlg.setAttribute('aria-label', 'Photos');
@@ -267,12 +263,8 @@
             vImg.alt = label(i, p);
             dlg.querySelector('#v-count').textContent = (i + 1) + ' / ' + photos.length;
             dlg.querySelector('#v-cap').textContent = p.name || '';
-            src(p.id, 1600).then(url => {
-                if (photos[i] !== p) return;
-                vImg.src = url;
-                if (!reduceMotion.matches && vImg.animate) vImg.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
-            }).catch(console.error);
-            if (photos.length > 1) src(photos[(i + 1) % photos.length].id, 1600).catch(() => {});
+            swapIn(vImg, photoUrl(p.id, 1600), () => photos[i] === p);
+            if (photos.length > 1) preload(photoUrl(photos[(i + 1) % photos.length].id, 1600));
         };
         dlg.querySelector('.l-prev')?.addEventListener('click', () => go(i - 1));
         dlg.querySelector('.l-next')?.addEventListener('click', () => go(i + 1));
